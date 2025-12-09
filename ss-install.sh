@@ -275,17 +275,17 @@ systemctl daemon-reload
 systemctl enable --now ss-ipupdate.timer
 
 ###############################################################
-# 7. ss-uninstall (shadowsocks-libev만 삭제)
+# 7. ss-uninstall (shadowsocks-libev만 삭제, 대기 없음)
 ###############################################################
 cat > "${INSTALL_BIN}/ss-uninstall" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "[WARNING] This will remove all Shadowsocks configs & services!"
-sleep 3
+echo "[WARNING] This will remove all Shadowsocks configs & services immediately."
 
 USERBASE="/etc/shadowsocks-libev"
 
+# Stop & disable ss-ipupdate timer/service
 systemctl stop ss-ipupdate.timer 2>/dev/null || true
 systemctl disable ss-ipupdate.timer 2>/dev/null || true
 systemctl stop ss-ipupdate.service 2>/dev/null || true
@@ -294,14 +294,17 @@ systemctl disable ss-ipupdate.service 2>/dev/null || true
 rm -f /etc/systemd/system/ss-ipupdate.service
 rm -f /etc/systemd/system/ss-ipupdate.timer
 
+# Stop all ss@ services
 systemctl list-units --type=service | grep 'ss@' | awk '{print $1}' | while read -r S; do
     systemctl stop "$S" || true
     systemctl disable "$S" || true
     rm -f "/etc/systemd/system/$S"
 done
 
+# Remove JSON configs
 rm -rf "$USERBASE"
 
+# Remove management utilities
 rm -f /usr/local/sbin/ss-findport \
       /usr/local/sbin/ss-add \
       /usr/local/sbin/ss-del \
@@ -317,7 +320,9 @@ apt autoremove -y || true
 
 echo "[DONE] Shadowsocks has been fully removed."
 EOF
+
 chmod +x "${INSTALL_BIN}/ss-uninstall"
+
 
 ###############################################################
 # END
